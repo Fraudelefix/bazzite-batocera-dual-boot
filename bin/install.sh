@@ -74,16 +74,25 @@ mapfile -t ids < <(find_entry)
 
 if (( ${#ids[@]} == 0 )); then
   # Pick the loader that actually exists on the key instead of guessing.
-  mnt="$(mktemp -d)"
-  trap 'sudo umount "${mnt}" 2>/dev/null || true; rmdir "${mnt}" 2>/dev/null || true' EXIT
-  sudo mount -o ro "${PART}" "${mnt}"
+  # The desktop often automounts the key (read-write); a second, read-only
+  # mount of the same vfat partition is refused, so reuse the existing one.
+  mnt="$(findmnt -nro TARGET --source "${PART}" | head -n1 || true)"
+  own_mount=0
+  if [[ -z "${mnt}" ]]; then
+    mnt="$(mktemp -d)"
+    own_mount=1
+    trap 'sudo umount "${mnt}" 2>/dev/null || true; rmdir "${mnt}" 2>/dev/null || true' EXIT
+    sudo mount -o ro "${PART}" "${mnt}"
+  fi
   loader=""
   if [[ -f "${mnt}/EFI/batocera/shimx64.efi" ]]; then
     loader='\EFI\batocera\shimx64.efi'
   elif [[ -f "${mnt}/EFI/BOOT/BOOTX64.EFI" ]]; then
     loader='\EFI\BOOT\BOOTX64.EFI'
   fi
-  sudo umount "${mnt}"; rmdir "${mnt}"; trap - EXIT
+  if (( own_mount )); then
+    sudo umount "${mnt}"; rmdir "${mnt}"; trap - EXIT
+  fi
   [[ -n "${loader}" ]] || die "No EFI loader found on ${PART}"
 
   echo "Creating UEFI entry '${ENTRY_LABEL}' -> ${loader}"
