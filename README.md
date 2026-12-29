@@ -7,7 +7,7 @@ It works like Bazzite's own "Boot to Windows" shortcut: it sets the UEFI `BootNe
 ## Features
 
 - Finds the Batocera partition by label and matches the UEFI entry to that exact partition (GPT PARTUUID or MBR disk signature), so a stale entry from an old key is never picked.
-- Creates the UEFI entry if needed with `efibootmgr -C`, which does **not** change `BootOrder`.
+- Creates the UEFI entry if needed with `efibootmgr -C`, which does **not** change `BootOrder`, and cleans up dead Batocera entries the firmware left behind.
 - Minimal sudoers rule: only `efibootmgr -n <id>`, nothing else. The reboot itself needs no sudo.
 - Checks that the key is plugged in and the entry still points to it before rebooting; errors show as a desktop notification.
 - `--no-reboot` mode for safe testing, with a log file.
@@ -73,7 +73,7 @@ Ideally with Steam running on the machine (Game Mode or desktop), so the Steam s
 
 It asks for your sudo password once and prints what it did. It:
 
-1. finds the Batocera partition and its UEFI entry (or creates one, without touching `BootOrder`);
+1. removes dead Batocera entries left by the firmware (see Troubleshooting), then finds the Batocera partition and its UEFI entry, or creates one without touching `BootOrder`;
 2. saves the entry id to `~/.config/reboot-to-batocera/config`;
 3. installs the script to `~/.local/bin/reboot-to-batocera`, the launcher to `~/.local/share/applications/`, a copy on the desktop, and the icon;
 4. creates `/etc/sudoers.d/99-reboot-batocera`, allowing only `efibootmgr -n <id>`;
@@ -127,7 +127,7 @@ Log file: `~/.local/state/reboot-to-batocera/reboot-to-batocera.log`
 |---|---|
 | It reboots into Bazzite/SteamOS again | The firmware ignored `BootNext` or did not initialise USB in time. Disable "Fast Boot" in the BIOS and try again. |
 | "Batocera key ... is not plugged in" | Plug the key in. |
-| "Boot#### no longer exists" or "no longer points to the Batocera key" | The firmware removed the entry (some do when the key is absent at boot), or you changed key. Run `./bin/install.sh` again. |
+| "Boot#### no longer exists" or "no longer points to the Batocera key" | The firmware removed or rewrote the entry, or you changed key. Many firmwares turn an entry whose disk was absent at boot into an unusable `VenHw(...)` placeholder (`efibootmgr` then shows no `HD(...)` path for it). Plug the key in and run `./bin/install.sh` again: it deletes such dead entries labeled `Batocera` or `Batocera (USB)` and creates a fresh one. Keeping the key plugged in avoids this. |
 | "sudo efibootmgr -n ... refused" | The sudoers rule is missing or the entry number changed. Run `./bin/install.sh` again. |
 | No artwork in Steam | Restart Steam. Then run `bin/steam-artwork.py install` and check its output. |
 | Xbox Wireless Adapter dead in Bazzite after rebooting from Batocera (works after replugging it) | Not caused by this project: the `xone` driver does not always recover the adapter after a warm reboot from another OS. Fixed upstream in `dlundqvist/xone` (Dec. 2026), not yet in Bazzite. Workaround: shut down from Batocera and power on again instead of rebooting. |

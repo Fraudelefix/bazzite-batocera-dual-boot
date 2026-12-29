@@ -70,6 +70,28 @@ find_entry() {
     }'
 }
 
+# Some firmwares rewrite an entry whose disk was absent at boot into an
+# unusable VenHw(...) placeholder (no disk path left). List such dead entries
+# that carry a Batocera label: ours ("Batocera (USB)") or the first version's
+# ("Batocera"). Entries with a real disk path, such as another Batocera
+# install, are never listed.
+find_dead_entries() {
+  list_entries | awk -v ours="${ENTRY_LABEL}" '
+    /^Boot[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f]/ && /VenHw\(/ && !/HD\(/ {
+      id = toupper(substr($0, 5, 4))
+      rest = substr($0, 9); sub(/^\*?[ \t]+/, "", rest)
+      cut = index(rest, "\t"); if (!cut) cut = index(rest, "VenHw(")
+      label = substr(rest, 1, cut - 1); sub(/[ \t]+$/, "", label)
+      if (label == ours || label == "Batocera") print id "\t" label
+    }'
+}
+
+while IFS=$'\t' read -r dead_id dead_label; do
+  [[ "${dead_id}" =~ ^[0-9A-F]{4}$ ]] || continue
+  echo "Removing dead UEFI entry Boot${dead_id} (${dead_label}): the firmware dropped its disk path"
+  sudo "${EFIBOOTMGR}" -b "${dead_id}" -B >/dev/null
+done < <(find_dead_entries)
+
 mapfile -t ids < <(find_entry)
 
 if (( ${#ids[@]} == 0 )); then
