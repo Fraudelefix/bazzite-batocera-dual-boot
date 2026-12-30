@@ -1,21 +1,38 @@
-# Reboot to Batocera from Bazzite / SteamOS
+# Bazzite Reboot to Batocera
 
-Reboot a Bazzite or SteamOS machine straight into a Batocera USB install, from Steam (Game Mode) or the desktop, without opening the BIOS boot menu. Made for living-room PCs driven with a controller.
+**Switch from Bazzite to Batocera with one click in Steam Game Mode: no keyboard, no BIOS boot menu, no F12.**
 
-It works like Bazzite's own "Boot to Windows" shortcut: it sets the UEFI `BootNext` variable to the Batocera entry, then reboots. `BootNext` applies to **one boot only**: the next reboot from Batocera brings you back to your normal boot order.
+`bazzite-reboot-to-batocera` adds a **"Reboot to Batocera"** shortcut to your Steam library and your desktop. Launch it with your controller and your Bazzite gaming PC (or SteamOS machine) restarts straight into [Batocera](https://batocera.org), the retro gaming and emulation distribution, installed on a USB drive. Reboot from Batocera and you are back in Bazzite.
+
+Made for living-room and couch gaming PCs (HTPC, mini PC, console-style builds) where you only have a gamepad and want a simple **Bazzite + Batocera dual boot** without picking the system in the firmware menu at every start.
+
+It works like Bazzite's own "Boot to Windows" shortcut (`ujust setup-boot-windows-steam`): it sets the UEFI `BootNext` variable to the Batocera boot entry with `efibootmgr`, then reboots. `BootNext` applies to **one boot only** and your normal boot order is never changed.
 
 ## Features
 
-- Finds the Batocera partition by label and matches the UEFI entry to that exact partition (GPT PARTUUID or MBR disk signature), so a stale entry from an old key is never picked.
-- Creates the UEFI entry if needed with `efibootmgr -C`, which does **not** change `BootOrder`, and cleans up dead Batocera entries the firmware left behind.
-- Minimal sudoers rule: only `efibootmgr -n <id>`, nothing else. The reboot itself needs no sudo.
-- Checks that the key is plugged in and the entry still points to it before rebooting; errors show as a desktop notification.
-- `--no-reboot` mode for safe testing, with a log file.
-- Steam shortcut with Batocera artwork (banner, capsules) and a desktop icon.
+- **One-click reboot to Batocera** from Steam Game Mode, Big Picture or the KDE desktop, with a controller.
+- **Steam shortcut with Batocera artwork** (library banner, capsules) and a desktop icon.
+- **Never touches your boot order**: Bazzite stays the default system; Batocera only starts when you ask for it.
+- **Secure**: the only password-less command is `efibootmgr -n <Batocera entry>`. No broad sudo rule, no root daemon.
+- **Robust**: finds the Batocera partition by label and matches the UEFI entry to that exact partition (GPT PARTUUID or MBR disk signature). It checks that the drive is plugged in before rebooting, and cleans up dead Batocera entries left behind by the firmware.
+- **Safe to test**: `--no-reboot` mode and a log file.
+
+## Compatibility
+
+| | Status |
+|---|---|
+| Bazzite (deck / Steam Game Mode image) on a UEFI PC | Tested |
+| Other Bazzite images (desktop KDE / GNOME) | Should work: same tools, not tested |
+| SteamOS 3 (Steam Deck or PC) | Should work: not tested |
+| Batocera on a USB drive | Tested |
+| Batocera on a second internal drive | Should work if its boot partition is the `vfat` one labeled `BATOCERA`: not tested |
+| Legacy BIOS / CSM boot | Not supported (needs UEFI) |
+
+Feedback on untested setups is welcome in the [issues](https://github.com/Fraudelefix/bazzite-reboot-to-batocera/issues).
 
 ## Installation
 
-You need: a UEFI machine running Bazzite or SteamOS, a Batocera USB key (its boot partition is labeled `BATOCERA` by default), and a terminal on the machine. If the machine only has a controller, do everything from another computer over SSH (step 1).
+You need: a UEFI machine running Bazzite or SteamOS, a Batocera USB drive (its boot partition is labeled `BATOCERA` by default), and a terminal on the machine. If the machine only has a controller, do everything from another computer over SSH (step 1).
 
 ### 1. (Controller-only setups) Connect over SSH
 
@@ -39,11 +56,11 @@ On Bazzite the default user is usually `bazzite`. The machine's IP is in Steam: 
 
 ```bash
 cd ~
-git clone https://github.com/Fraudelefix/bazzite-batocera-dual-boot.git
-cd bazzite-batocera-dual-boot
+git clone https://github.com/Fraudelefix/bazzite-reboot-to-batocera.git
+cd bazzite-reboot-to-batocera
 ```
 
-Already cloned? Update it instead: `cd ~/bazzite-batocera-dual-boot && git pull`.
+Already cloned? Update it instead: `cd ~/bazzite-reboot-to-batocera && git pull`.
 
 ### 3. Plug in the Batocera key and check its label
 
@@ -132,10 +149,33 @@ Log file: `~/.local/state/reboot-to-batocera/reboot-to-batocera.log`
 | No artwork in Steam | Restart Steam. Then run `bin/steam-artwork.py install` and check its output. |
 | Xbox Wireless Adapter dead in Bazzite after rebooting from Batocera (works after replugging it) | Not caused by this project: the `xone` driver does not always recover the adapter after a warm reboot from another OS. Fixed upstream in `dlundqvist/xone` (Dec. 2026), not yet in Bazzite. Workaround: shut down from Batocera and power on again instead of rebooting. |
 
+## FAQ
+
+### How do I boot into Batocera from Bazzite without the BIOS menu?
+Install this project, then launch the "Reboot to Batocera" shortcut from Steam. It sets the UEFI `BootNext` variable to Batocera, so the firmware starts Batocera once, without showing the boot menu.
+
+### How do I get back to Bazzite?
+Reboot or shut down from Batocera. `BootNext` only applies to one boot, so the machine starts Bazzite again (or whatever is first in your boot order).
+
+### Does it change my boot order or my bootloader?
+No. It never modifies `BootOrder`, GRUB or your Bazzite install. When it has to create the Batocera UEFI entry, it uses `efibootmgr -C`, which leaves the boot order alone.
+
+### Is it safe? Why does it need sudo?
+Writing `BootNext` requires root. The installer adds a sudoers rule that allows exactly one command, `efibootmgr -n <Batocera entry number>`, and nothing else. The reboot goes through `systemctl reboot` without sudo.
+
+### Does it work on the Steam Deck?
+Probably, but it has not been tested. The Steam Deck boots in UEFI mode and runs Bazzite and SteamOS, which have the same tools. Report your results in the issues.
+
+### Can I do the same to boot Windows from Bazzite?
+Yes, Bazzite already ships that: run `ujust setup-boot-windows-steam`. This project does the same for Batocera.
+
+### Is this a full dual-boot installer?
+No. It assumes Batocera is already installed on a drive. It adds a one-click way to switch to it from Bazzite.
+
 ## Updating
 
 ```bash
-cd ~/bazzite-batocera-dual-boot
+cd ~/bazzite-reboot-to-batocera
 git pull
 ./bin/install.sh
 ```
